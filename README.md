@@ -298,3 +298,107 @@ All thresholds are tunable via `.env` (see `V710_*` keys in `.env.example`).
 The defaults match the v7.1.0 reference spec.
 
 No trade execution. Alerts only.
+
+## Offline research lane (Massive)
+
+The project includes a separate **pattern-identification research engine** for
+long-range SPY 1-minute analysis using Massive data. This lane is isolated from
+live/replay alerting flow, and is intended to answer:
+
+- What indicator conditions commonly appear before significant SPY moves?
+- How do those pre-move patterns differ for call-like vs put-like moves?
+- Which conditions are more common before explosive moves?
+
+It does **not** execute live trades and, by default, does **not** run synthetic
+trade backtests.
+
+### Engine files
+
+- `research/massive_spy_spx/bot.py` - core research logic
+- `research/massive_spy_spx/cli.py` - CLI argument handling and run orchestration
+- `scripts/run_massive_research.py` - convenience script entrypoint
+
+### Prerequisites
+
+From `marketMatrix/`:
+
+```powershell
+pip install -r requirements.txt
+```
+
+Set your Massive key in `.env`:
+
+```env
+MASSIVE_API_KEY=YOUR_API_KEY
+```
+
+### Run commands
+
+Pattern-only run (default behavior):
+
+```powershell
+python scripts\run_massive_research.py --start 2024-01-01 --end 2024-03-01
+```
+
+Named run folder:
+
+```powershell
+python scripts\run_massive_research.py --start 2026-04-20 --end 2026-04-24 --run-name week_2026-04-20_to_2026-04-24
+```
+
+Reuse cached symbol candles:
+
+```powershell
+python scripts\run_massive_research.py --start 2026-04-20 --end 2026-04-24 --use-cache
+```
+
+Include extended hours (premarket + after-hours):
+
+```powershell
+python scripts\run_massive_research.py --start 2026-04-20 --end 2026-04-24 --include-extended-hours
+```
+
+Optional synthetic return simulation (opt-in only):
+
+```powershell
+python scripts\run_massive_research.py --start 2026-04-20 --end 2026-04-24 --include-synthetic-backtest
+```
+
+Equivalent module invocation:
+
+```powershell
+python -m research.massive_spy_spx.cli --start 2024-01-01 --end 2024-03-01
+```
+
+### Output files
+
+Each run writes to:
+
+- `outputs/research/massive_spy_spx/<run_id>/spy_1m_with_indicators.csv`
+- `outputs/research/massive_spy_spx/<run_id>/significant_moves.csv`
+- `outputs/research/massive_spy_spx/<run_id>/premove_profiles.csv`
+- `outputs/research/massive_spy_spx/<run_id>/common_indicator_summary.csv`
+- `outputs/research/massive_spy_spx/<run_id>/performance_summary.json`
+- `outputs/research/massive_spy_spx/<run_id>/config_used.json`
+
+Only when `--include-synthetic-backtest` is passed:
+
+- `outputs/research/massive_spy_spx/<run_id>/backtest_trades.csv`
+
+### Typical workflow
+
+1. Run broad historical windows with pattern-only mode.
+2. Review `common_indicator_summary.csv` and `premove_profiles.csv` for stable signatures.
+3. Translate candidate signatures into threshold ideas.
+4. Validate those ideas in existing replay/baseline tools before promoting to live strategy settings.
+
+### Troubleshooting
+
+- `Missing Massive API key`:
+  - ensure `MASSIVE_API_KEY` exists in `.env`.
+- `python-dotenv could not parse statement ...`:
+  - check `.env` for malformed lines (stray quotes, tabs, or invalid `KEY=VALUE` format).
+- API 429/rate limits:
+  - the client retries with sleep automatically; long date ranges may take time.
+
+See `docs/research/massive_spy_spx.md` for additional details.

@@ -9,6 +9,7 @@ __pycache__/
 .ruff_cache/
 logs/
 cache/
+outputs/research/
 
 # All runtime state files (live, replay, baseline_compare per-engine).
 state.json
