@@ -73,6 +73,7 @@ def run(argv: list[str] | None = None) -> int:
     log.info("  alpaca key id set:    %s", bool(cfg.alpaca_api_key_id))
     log.info("  alpaca secret set:    %s", bool(cfg.alpaca_api_secret_key))
     log.info("  alpaca data feed:     %s", cfg.alpaca_data_feed)
+    log.info("  strategy version:     %s", cfg.strategy_version)
     log.info("  log dir:              %s", cfg.log_dir)
     log.info("  state path:           %s", cfg.state_path)
 

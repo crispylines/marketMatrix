@@ -144,10 +144,15 @@ def narrow_range(df: pd.DataFrame, lookback: int = 20, quantile: float = 0.25) -
 def compute_all(df: pd.DataFrame, tz: str = ET) -> pd.DataFrame:
     """Return a copy of `df` with all indicator columns attached.
 
-    Added columns:
+    Added columns (v6.4.3.1 base):
       ema9, vwap, rsi, macd, signal, hist,
       ema9_slope, rsi_slope, macd_slope, hist_slope,
       atr, macd_state, narrow_range
+
+    Added columns (v7.1.0 additions):
+      range, body_pct, upper_wick, lower_wick,
+      roc3, avg_vol20, rvol, avg_range20,
+      hist_roc, hist_accel, rsi_roc
     """
     required = {"open", "high", "low", "close", "volume"}
     missing = required - set(df.columns)
@@ -172,5 +177,27 @@ def compute_all(df: pd.DataFrame, tz: str = ET) -> pd.DataFrame:
     out["atr"] = atr(out, 14)
     out["macd_state"] = classify_macd_state(out["hist"])
     out["narrow_range"] = narrow_range(out)
+
+    # ---- v7.1.0 additions --------------------------------------------------
+    # Candle anatomy. Bars with high == low (no movement) get NaN range so
+    # body_pct / wicks become NaN rather than dividing by zero. Strategy
+    # comparisons (`> threshold`, `< threshold`) silently fail on NaN, which
+    # is the desired behaviour for a no-movement bar.
+    bar_range = (out["high"] - out["low"]).replace(0.0, np.nan)
+    out["range"] = bar_range
+    out["body_pct"] = (out["close"] - out["open"]).abs() / bar_range
+    out["upper_wick"] = (out["high"] - out[["open", "close"]].max(axis=1)) / bar_range
+    out["lower_wick"] = (out[["open", "close"]].min(axis=1) - out["low"]) / bar_range
+
+    # Rate-of-change and relative volume.
+    out["roc3"] = out["close"].pct_change(3)
+    out["avg_vol20"] = out["volume"].rolling(20, min_periods=20).mean()
+    out["rvol"] = out["volume"] / out["avg_vol20"].replace(0.0, np.nan)
+    out["avg_range20"] = bar_range.rolling(20, min_periods=20).mean()
+
+    # MACD/RSI 1st and 2nd derivatives (used by v7.1.0 entry/exit gates).
+    out["hist_roc"] = out["hist"].diff()
+    out["hist_accel"] = out["hist_roc"].diff()
+    out["rsi_roc"] = out["rsi"].diff()
 
     return out

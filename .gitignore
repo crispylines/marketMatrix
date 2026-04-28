@@ -9,7 +9,14 @@ __pycache__/
 .ruff_cache/
 logs/
 cache/
+
+# All runtime state files (live, replay, baseline_compare per-engine).
 state.json
 state.replay.json
+state.baseline_*.json
+
 *.parquet
 .DS_Store
+
+# Cursor planning notes (per-developer, not source).
+.cursor/
